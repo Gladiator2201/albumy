@@ -9,13 +9,14 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M10 15h80a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H45L25 90V71H10a8 8 0 0 1-8-8V23a8 8 0 0 1 8-8z' fill='%23fff' stroke='%23111' stroke-width='6'/%3E%3Ccircle cx='32' cy='43' r='6'/%3E%3Ccircle cx='50' cy='43' r='6'/%3E%3Ccircle cx='68' cy='43' r='6'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Patrick+Hand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261126a">
+<link rel="stylesheet" href="style.css?v=20261218a">
 </head>
 <body class="editor">
 <header class="hero">
   <p class="kick">Tylko do układania zestawu</p>
   <h1 class="boom">Albumy – edytor</h1>
   <p id="dedication" class="dedic" hidden></p>
+  <div class="hero-tools"><a href="twarze-r4m8x2.html" class="btn">🎭 Karty twarzy (opisuj i dodawaj osoby)</a></div>
 </header>
 <main>
   <section class="panel">
@@ -44,6 +45,65 @@
     <p class="note" id="json-hint">„Zapisz (JSON)” robi kopię bieżącego zestawu i wszystkich zapisanych zestawów do pliku (z datą w nazwie). „Wczytaj (JSON)” przywraca je z pliku – także ze starszych eksportów.</p>
     <p class="store-warn" id="store-warn" hidden role="alert"></p>
     <p class="status" id="st-set"></p>
+  </section>
+
+
+  <section class="panel" id="gift-panel">
+    <h2>Tablica podarunkowa <small>– kwadrat lub prostokąt z dedykacją w środku („żołnierze wokół namiotu”)</small></h2>
+    <label class="gift-toggle">
+      <input type="checkbox" id="gift-on">
+      <span><strong>Włącz układ Tablicy podarunkowej</strong> (dla gościa strona otworzy się jako równa tablica na kontrastowym tle)</span>
+    </label>
+
+    <div class="gift-quick">
+      <div class="row">
+        <label class="fld">Szybkie szukanie osoby lub hasła <small id="faces-status"></small>
+          <input type="search" id="in-person" placeholder="Wpisz imię lub hasło (np. Monika, Oliwia, Lwówek)…" autocomplete="off">
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" id="btn-person-set">Ułóż tablicę z tych albumów</button>
+        <button type="button" class="btn ghost" id="btn-person-add">Dodaj znalezione do zestawu</button>
+        <span class="person-hits" id="person-hits"></span>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <label class="fld">Kontrastowe tło
+        <select id="gift-theme">
+          <option value="grafit">Grafit (#1c1f26) + złoto</option>
+          <option value="granat">Ciemny granat (#121c2e) + złoto</option>
+          <option value="bordo">Ciepłe bordo (#2d141c) + złoto</option>
+        </select>
+      </label>
+      <label class="fld">Kształt tablicy
+        <select id="gift-shape">
+          <option value="auto">Automatyczny (kwadrat / prostokąt)</option>
+          <option value="sq">Kwadrat</option>
+          <option value="rect">Prostokąt</option>
+        </select>
+      </label>
+      <label class="fld">Dopełnienie braków (liczby pierwsze)
+        <select id="gift-fill">
+          <option value="gif">Żywy kafelek (losowe fotki z zestawu)</option>
+          <option value="pad">Kontrastowa zaślepka</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="row">
+      <label class="fld">Zdjęcie główne na środku (z wybranego albumu)
+        <select id="gift-photo-pick"><option value="">— bez zdjęcia (sama dedykacja) —</option></select>
+      </label>
+      <label class="fld">Albo własny link do zdjęcia na środek (opcjonalnie)
+        <input type="url" id="gift-photo-url" placeholder="https://…" autocomplete="off">
+      </label>
+    </div>
+
+    <p class="status" id="gift-layout-info"></p>
+    <div id="gift-preview-wrap" class="gift-preview-wrap" hidden>
+      <div id="gift-preview" class="gift-preview-stage"></div>
+    </div>
   </section>
 
   <section class="panel" id="muz-panel">
@@ -113,9 +173,9 @@
     <div id="years"></div>
   </section>
 </main>
-<script src="common.js?v=20261126a"></script>
-<script src="qrcode.min.js?v=20261126a"></script>
-<script src="player.js?v=20261126a"></script>
-<script src="editor.js?v=20261126a"></script>
+<script src="common.js?v=20261218a"></script>
+<script src="qrcode.min.js?v=20261218a"></script>
+<script src="player.js?v=20261218a"></script>
+<script src="editor.js?v=20261218a"></script>
 </body>
 </html>

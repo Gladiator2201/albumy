@@ -1,7 +1,7 @@
 /* Albumy – wspólne funkcje (katalog, okładki, łącza do udostępniania) */
 (function (global) {
   "use strict";
-  var VER = "20261126a";
+  var VER = "20261218a";
   var CANONICAL = "https://gladiator2201.github.io/albumy/";
   var LH3 = "https://lh3.googleusercontent.com/pw/";
   var catalog = null;
@@ -358,12 +358,174 @@
     return { track: tracks[0] || null, tracks: tracks, sel: 0, src: tracks.length ? src : "" };
   }
 
+
+  /* ---- indeks twarzy (opcjonalny, gdy Stach opisze karty) ---- */
+  var facesIndex = null;
+  function loadFacesIndex() {
+    if (facesIndex) return Promise.resolve(facesIndex);
+    return fetch((global.ALBUMY_BASE || "") + "faces_index.json?v=" + VER).then(function (r) {
+      if (!r.ok) return {};
+      return r.json();
+    }).then(function (j) {
+      facesIndex = (j && typeof j === "object") ? j : {};
+      return facesIndex;
+    }).catch(function () { facesIndex = {}; return facesIndex; });
+  }
+
+  /* ---- automatyczna dedykacja po imieniu ---- */
+  function autoDedication(name) {
+    name = String(name || "").trim();
+    if (!name) return "";
+    var low = name.toLowerCase();
+    var known = {
+      "monika": "Moniki", "danusia": "Danusi", "danuta": "Danuty",
+      "oliwia": "Oliwii", "paulina": "Pauliny", "paulinka": "Paulinki",
+      "kornel": "Kornela", "stach": "Stacha", "stachu": "Stacha",
+      "ania": "Ani", "anna": "Anny", "dorota": "Doroty",
+      "karolinka": "Karolinki", "karolina": "Karoliny", "malgosia": "Malgosi",
+      "małgosia": "Małgosi", "bronia": "Broni", "marian": "Mariana",
+      "tomasz": "Tomasza", "tomek": "Tomka", "andrzej": "Andrzeja",
+      "krzysztof": "Krzysztofa", "krzysiek": "Krzyśka", "janusz": "Janusza",
+      "zosia": "Zosi", "kasia": "Kasi", "basia": "Basi", "ela": "Eli",
+      "ala": "Ali", "ola": "Oli", "ewa": "Ewy", "magda": "Magdy",
+      "halina": "Haliny", "irena": "Ireny", "teresa": "Teresy"
+    };
+    var gen = known[low];
+    if (!gen) {
+      if (/[kg]a$/i.test(name)) gen = name.slice(0, -1) + "i";
+      else if (/ia$/i.test(name)) gen = name.slice(0, -1) + "i";
+      else if (/a$/i.test(name)) gen = name.slice(0, -1) + "y";
+      else if (/[bcdfghjklmnpqrstvwxzłńśźż]$/i.test(name)) gen = name + "a";
+      else gen = name;
+    }
+    return "Dla " + gen + " — wspomnienia z naszych albumów";
+  }
+
+  /* ---- geometria Tablicy podarunkowej ("żołnierze wokół namiotu") ---- */
+  function computeGiftLayout(N, shapePref) {
+    shapePref = shapePref || "auto";
+    N = Math.max(0, Math.floor(+N || 0));
+    if (N === 0) return { cols: 3, rows: 3, cw: 1, ch: 1, colStart: 2, rowStart: 2, slots: 8, fillers: 8 };
+    if (N === 1) return { cols: 3, rows: 1, cw: 1, ch: 1, colStart: 2, rowStart: 1, slots: 2, fillers: 1 };
+    if (N === 2) return { cols: 3, rows: 1, cw: 1, ch: 1, colStart: 2, rowStart: 1, slots: 2, fillers: 0 };
+    if (N === 3) return { cols: 3, rows: 2, cw: 1, ch: 2, colStart: 2, rowStart: 1, slots: 4, fillers: 1 };
+    if (N === 4) return { cols: 3, rows: 2, cw: 1, ch: 2, colStart: 2, rowStart: 1, slots: 4, fillers: 0 };
+    if (N === 5) return { cols: 4, rows: 3, cw: 2, ch: 3, colStart: 2, rowStart: 1, slots: 6, fillers: 1 };
+    if (N === 6) return { cols: 4, rows: 3, cw: 2, ch: 3, colStart: 2, rowStart: 1, slots: 6, fillers: 0 };
+
+    var best = null, bestScore = 1e9;
+    var maxCols = Math.min(10, Math.max(7, Math.ceil(Math.sqrt(N + 9)) + 3));
+    var maxRows = Math.min(16, Math.max(6, Math.ceil(Math.sqrt(N + 9)) + 4));
+
+    for (var cols = 3; cols <= maxCols; cols++) {
+      for (var rows = 3; rows <= maxRows; rows++) {
+        var ratio = cols / rows;
+        if (N <= 40 && (ratio < 0.72 || ratio > 1.85)) continue;
+        if (N > 40 && (ratio < 0.45 || ratio > 2.2)) continue;
+        for (var cw = 1; cw <= Math.min(4, cols - 2); cw++) {
+          if ((cols - cw) % 2 !== 0) continue;
+          for (var ch = 1; ch <= Math.min(3, rows - 2); ch++) {
+            if ((rows - ch) % 2 !== 0) continue;
+            if (ch > cw + 1 || cw > ch + 2) continue;
+            var slots = cols * rows - cw * ch;
+            if (slots < N) continue;
+            var fillers = slots - N;
+            if (fillers > 2) continue;
+            var score = fillers * 12;
+            var idealCenter = N <= 10 ? 1.5 : (N <= 20 ? 4 : 6);
+            score += Math.abs(cw * ch - idealCenter) * 1.1;
+            if (shapePref === "sq") {
+              score += Math.abs(cols - rows) * 6;
+            } else if (shapePref === "rect") {
+              score += Math.abs(ratio - 1.45) * 6 + (cols <= rows ? 4 : 0);
+            } else {
+              score += (cols < rows ? 4.5 : 0) + Math.abs(ratio - 1.25) * 2.5;
+            }
+            score += (cols * rows) * 0.12;
+            if (score < bestScore) {
+              bestScore = score;
+              best = {
+                cols: cols, rows: rows, cw: cw, ch: ch,
+                colStart: (cols - cw) / 2 + 1,
+                rowStart: (rows - ch) / 2 + 1,
+                slots: slots, fillers: fillers
+              };
+            }
+          }
+        }
+      }
+    }
+    if (!best) {
+      var c = 6, cw2 = 2, ch2 = 2;
+      var r = Math.max(4, Math.ceil((N + cw2 * ch2) / c));
+      if ((r - ch2) % 2 !== 0) r++;
+      var sl = c * r - cw2 * ch2;
+      best = { cols: c, rows: r, cw: cw2, ch: ch2, colStart: (c - cw2) / 2 + 1, rowStart: (r - ch2) / 2 + 1, slots: sl, fillers: sl - N };
+    }
+    return best;
+  }
+
+  /* Współrzędne (1-based) wszystkich wolnych kafelków wokół środka + indeksy dla dopełnień */
+  function giftSlotPositions(layout) {
+    var pos = [];
+    var c1 = layout.colStart, c2 = layout.colStart + layout.cw - 1;
+    var r1 = layout.rowStart, r2 = layout.rowStart + layout.ch - 1;
+    for (var r = 1; r <= layout.rows; r++) {
+      for (var c = 1; c <= layout.cols; c++) {
+        if (c >= c1 && c <= c2 && r >= r1 && r <= r2) continue;
+        pos.push({ r: r, c: c });
+      }
+    }
+    var fillerSet = {};
+    var f = layout.fillers || 0;
+    if (f === 1) {
+      // Symetrycznie na dole pośrodku (albo w połowie listy)
+      var midC = Math.ceil(layout.cols / 2), pick = -1;
+      for (var i = pos.length - 1; i >= 0; i--) {
+        if (pos[i].r === layout.rows && pos[i].c === midC) { pick = i; break; }
+      }
+      if (pick < 0) pick = Math.floor(pos.length / 2);
+      fillerSet[pick] = true;
+    } else if (f > 1) {
+      for (var k = 0; k < f; k++) {
+        var idx = Math.floor((k + 0.5) * pos.length / f);
+        while (fillerSet[idx] && idx < pos.length - 1) idx++;
+        fillerSet[idx] = true;
+      }
+    }
+    return { pos: pos, fillerSet: fillerSet };
+  }
+
+  function packGift(g) {
+    if (!g || !g.on) return undefined;
+    var o = { on: 1 };
+    if (g.th && g.th !== "grafit") o.th = g.th;
+    if (g.fill && g.fill !== "gif") o.fill = g.fill;
+    if (g.sh && g.sh !== "auto") o.sh = g.sh;
+    if (g.ph) o.ph = packCover(g.ph);
+    if (g.sub) o.sub = String(g.sub).slice(0, 120);
+    return o;
+  }
+  function unpackGift(g) {
+    if (!g || !g.on) return null;
+    return {
+      on: true,
+      th: (g.th === "granat" || g.th === "bordo") ? g.th : "grafit",
+      fill: g.fill === "pad" ? "pad" : "gif",
+      sh: (g.sh === "sq" || g.sh === "rect") ? g.sh : "auto",
+      ph: g.ph || "",
+      sub: g.sub || ""
+    };
+  }
+
   /* zestaw: {d: dedykacja, t: tytuł, ids: [numery z katalogu], x: [{u,t,c}] dodane spoza katalogu} */
   function encodeSet(set) {
     var p = { v: 1, d: set.d || "", t: set.t || "", m: idsToMask(set.ids || []) };
     if (set.x && set.x.length) p.x = set.x.map(function (a) { return [a.u, a.t || "", packCover(a.c)]; });
     var muz = packSetMusic(set.muz);
     if (muz) p.muz = muz;
+    var g = packGift(set.g);
+    if (g) p.g = g;
     var bytes = new TextEncoder().encode(JSON.stringify(p));
     var plain = "j." + b64e(bytes);
     if (typeof CompressionStream === "undefined") return Promise.resolve(plain);
@@ -385,7 +547,8 @@
         d: p.d || "", t: p.t || "",
         ids: p.m ? maskToIds(p.m) : [],
         x: (p.x || []).map(function (a) { return { u: a[0], t: a[1], c: a[2] }; }),
-        muz: unpackSetMusic(p.muz)
+        muz: unpackSetMusic(p.muz),
+        g: unpackGift(p.g)
       };
     }).catch(function () { return null; });
   }
@@ -442,6 +605,7 @@
     driveStreamUrls: driveStreamUrls, drivePreviewUrl: drivePreviewUrl, fmtDur: fmtDur,
     fetchMusicTitle: fetchMusicTitle, loadMusicCatalog: loadMusicCatalog, catalogPlayable: catalogPlayable,
     packSetMusic: packSetMusic, unpackSetMusic: unpackSetMusic, resolveMusic: resolveMusic, tracksOf: tracksOf,
-    packMusicList: packMusicList, unpackMusicList: unpackMusicList, packOneTrack: packOneTrack, looksLikeFullCatalog: looksLikeFullCatalog, normTrack: normTrack
+    packMusicList: packMusicList, unpackMusicList: unpackMusicList, packOneTrack: packOneTrack, looksLikeFullCatalog: looksLikeFullCatalog, normTrack: normTrack,
+    loadFacesIndex: loadFacesIndex, autoDedication: autoDedication, computeGiftLayout: computeGiftLayout, giftSlotPositions: giftSlotPositions, packGift: packGift, unpackGift: unpackGift
   };
 })(window);

@@ -6,6 +6,7 @@
   var K_SETS = "albumy.zestawy.v1", K_WORK = "albumy.robocze.v1", K_LIB = "albumy.dodane.v1";
   var cat = null, sel = new Set(), lib = [], xon = new Set(), payload = "", loadedKey = "";
   var muzCat = null, muzTracks = [], muzAlbums = {};
+  var facesIdx = {}, lastAutoDed = "", giftPreviewTimers = [];
   var lower = {}, rendered = {};
 
   function status(id, msg, err) { var el = $(id); if (!el) return; el.textContent = msg || ""; el.classList.toggle("err", !!err); }
@@ -43,7 +44,166 @@
   function ded() { return $("in-ded").value.trim(); }
   function ttl() { return $("in-title").value.trim(); }
   function xList() { return lib.filter(function (a) { return xon.has(a.u); }).map(function (a) { return { u: a.u, t: a.t, c: a.c }; }); }
-  function curSet() { return { d: ded(), t: ttl(), ids: Array.from(sel).sort(function (a, b) { return a - b; }), x: xList(), muz: { track: muzTracks[0] || null, tracks: muzTracks.slice(), albums: Object.assign({}, muzAlbums) } }; }
+
+  function curGift() {
+    var on = $("gift-on") && $("gift-on").checked;
+    var urlPh = $("gift-photo-url") ? $("gift-photo-url").value.trim() : "";
+    var pickPh = $("gift-photo-pick") ? $("gift-photo-pick").value : "";
+    return {
+      on: !!on,
+      th: ($("gift-theme") && $("gift-theme").value) || "grafit",
+      sh: ($("gift-shape") && $("gift-shape").value) || "auto",
+      fill: ($("gift-fill") && $("gift-fill").value) || "gif",
+      ph: urlPh || pickPh || ""
+    };
+  }
+  function applyGiftUi(g) {
+    g = g || {};
+    if ($("gift-on")) $("gift-on").checked = !!g.on;
+    if ($("gift-theme")) $("gift-theme").value = (g.th === "granat" || g.th === "bordo") ? g.th : "grafit";
+    if ($("gift-shape")) $("gift-shape").value = (g.sh === "sq" || g.sh === "rect") ? g.sh : "auto";
+    if ($("gift-fill")) $("gift-fill").value = g.fill === "pad" ? "pad" : "gif";
+    if ($("gift-photo-url")) $("gift-photo-url").value = g.ph ? A.coverUrl(g.ph, 600) : "";
+    refreshGiftPhotoPicker(g.ph || "");
+  }
+  function refreshGiftPhotoPicker(selectedPh) {
+    var selEl = $("gift-photo-pick");
+    if (!selEl || !cat) return;
+    var prev = selectedPh !== undefined ? selectedPh : selEl.value;
+    var list = A.resolveSet(cat, curSet());
+    var html = '<option value="">— bez zdjęcia (sama dedykacja) —</option>';
+    list.slice(0, 80).forEach(function (a) {
+      if (!a.c) return;
+      var val = a.c;
+      var label = (a.y ? a.y + " · " : "") + a.t;
+      html += '<option value="' + esc(val) + '"' + (val === prev ? " selected" : "") + '>' + esc(label.slice(0, 72)) + '</option>';
+    });
+    selEl.innerHTML = html;
+  }
+  function findByPersonOrKeyword(q) {
+    q = String(q || "").trim().toLowerCase();
+    if (!q || !cat) return { ids: [], byTitle: 0, byFace: 0 };
+    var idSet = new Set(), byTitle = 0, byFace = 0;
+    // 1. Title / year / tags match
+    var words = q.split(/\s+/).filter(Boolean);
+    cat.albums.forEach(function (a) {
+      var hay = lower[a.n] || "";
+      if (words.every(function (w) { return hay.indexOf(w) !== -1; })) {
+        idSet.add(a.n); byTitle++;
+      }
+    });
+    // 2. faces_index.json match (person name -> album IDs)
+    Object.keys(facesIdx || {}).forEach(function (person) {
+      var pl = person.toLowerCase();
+      if (pl.indexOf(q) !== -1 || q.indexOf(pl) !== -1) {
+        (facesIdx[person] || []).forEach(function (n) {
+          if (cat.byN[n] && !idSet.has(n)) byFace++;
+          if (cat.byN[n]) idSet.add(n);
+        });
+      }
+    });
+    return { ids: Array.from(idSet), byTitle: byTitle, byFace: byFace };
+  }
+  function updatePersonHits() {
+    var el = $("person-hits");
+    if (!el || !$("in-person")) return;
+    var q = $("in-person").value.trim();
+    if (!q) { el.textContent = ""; return; }
+    var res = findByPersonOrKeyword(q);
+    var n = res.ids.length;
+    if (!n) { el.textContent = "Brak pasujących albumów dla „" + q + "”."; return; }
+    var extra = res.byFace ? " (w tym " + res.byFace + " z indeksu twarzy)" : "";
+    el.textContent = "Znaleziono: " + n + " " + A.plural(n, "album", "albumy", "albumów") + extra;
+  }
+  function stopGiftPreviewTimers() {
+    giftPreviewTimers.forEach(function (id) { clearInterval(id); clearTimeout(id); });
+    giftPreviewTimers = [];
+  }
+  function renderGiftPreview() {
+    stopGiftPreviewTimers();
+    var wrap = $("gift-preview-wrap"), stage = $("gift-preview"), info = $("gift-layout-info");
+    if (!wrap || !stage || !cat) return;
+    var g = curGift();
+    if (!g.on) {
+      wrap.hidden = true;
+      stage.innerHTML = "";
+      if (info) info.textContent = "Tablica podarunkowa wyłączona — strona pokaże klasyczną listę albumów po latach.";
+      return;
+    }
+    var list = A.resolveSet(cat, curSet());
+    var N = list.length;
+    if (!N) {
+      wrap.hidden = true;
+      stage.innerHTML = "";
+      if (info) info.textContent = "Zaznacz przynajmniej jeden album, żeby zobaczyć podgląd tablicy.";
+      return;
+    }
+    if (N > 60) {
+      wrap.hidden = true;
+      stage.innerHTML = "";
+      if (info) info.textContent = "Zaznaczono " + N + " albumów — Tablica podarunkowa najlepiej wygląda dla 4–40 albumów (np. po wyszukaniu osoby). Podgląd włączony od 60 albumów w dół, ale na stronie gościa zadziała.";
+      return;
+    }
+    wrap.hidden = false;
+    stage.className = "gift-preview-stage gift-mode gift-" + g.th;
+    var layout = A.computeGiftLayout(N, g.sh);
+    var slots = A.giftSlotPositions(layout);
+    var fillTxt = layout.fillers === 0
+      ? "idealny prostokąt bez dopełnień"
+      : (layout.fillers + " " + (g.fill === "pad" ? "kontrastowa zaślepka" : "żywy kafelek (losowe fotki)"));
+    if (info) {
+      info.textContent = "Układ: " + layout.cols + "×" + layout.rows + " (środek " + layout.cw + "×" + layout.ch + ") · " +
+        N + " " + A.plural(N, "album", "albumy", "albumów") + " · " + fillTxt + " — zero sierotek!";
+    }
+    var titleTxt = ded() || ttl() || "Albumy rodzinne";
+    var html = '<div class="gift-board gift-board-sm" style="--g-cols:' + layout.cols + ';--g-rows:' + layout.rows + '">';
+    html += '<div class="gift-center" style="grid-column:' + layout.colStart + ' / span ' + layout.cw + ';grid-row:' + layout.rowStart + ' / span ' + layout.ch + '">';
+    if (g.ph) html += '<div class="gift-portrait"><img referrerpolicy="no-referrer" alt="" src="' + esc(A.coverUrl(g.ph, 300)) + '"></div>';
+    html += '<p class="gift-kick">Wszystko co Nasze</p>';
+    html += '<h3 class="gift-ded">' + esc(titleTxt) + '</h3>';
+    html += '<p class="gift-meta">' + N + " " + A.plural(N, "album", "albumy", "albumów") + '</p>';
+    if (muzTracks.length || (muzCat && muzCat.domyslny)) html += '<span class="gift-muz-btn">♪ Włącz muzykę</span>';
+    html += '</div>';
+    var ai = 0;
+    slots.pos.forEach(function (cell, idx) {
+      var st = ' style="grid-column:' + cell.c + ';grid-row:' + cell.r + '"';
+      if (slots.fillerSet[idx] || ai >= N) {
+        if (g.fill === "pad") {
+          html += '<div class="gift-pad"' + st + '><span>✦</span></div>';
+        } else {
+          html += '<div class="tile gift-tile gift-live ok"' + st + '><img class="live-a" alt="" referrerpolicy="no-referrer"><img class="live-b" alt="" referrerpolicy="no-referrer"><span class="live-badge">✦</span></div>';
+        }
+        return;
+      }
+      var a = list[ai++];
+      html += '<div class="tile gift-tile ok"' + st + ' title="' + esc(a.t) + '">' +
+        (a.c ? '<img loading="lazy" alt="" referrerpolicy="no-referrer" src="' + esc(A.coverUrl(a.c, 220)) + '">' : '<span class="ph">' + esc(a.t) + '</span>') + '</div>';
+    });
+    html += '</div>';
+    stage.innerHTML = html;
+
+    // Animate living GIF tiles in preview
+    var covers = list.map(function (a) { return a.c; }).filter(Boolean);
+    if (covers.length) {
+      stage.querySelectorAll(".gift-live").forEach(function (tile, idx) {
+        var imgA = tile.querySelector(".live-a"), imgB = tile.querySelector(".live-b");
+        if (!imgA || !imgB) return;
+        var cur = (idx * 2) % covers.length, front = 0;
+        imgA.src = A.coverUrl(covers[cur], 220); imgA.classList.add("on");
+        if (covers.length < 2) return;
+        var iv = setInterval(function () {
+          cur = (cur + 1) % covers.length;
+          var showEl = front === 0 ? imgB : imgA, hideEl = front === 0 ? imgA : imgB;
+          showEl.src = A.coverUrl(covers[cur], 220);
+          showEl.classList.add("on"); hideEl.classList.remove("on");
+          front = 1 - front;
+        }, 2600 + (idx % 3) * 600);
+        giftPreviewTimers.push(iv);
+      });
+    }
+  }
+
+  function curSet() { return { d: ded(), t: ttl(), ids: Array.from(sel).sort(function (a, b) { return a - b; }), x: xList(), muz: { track: muzTracks[0] || null, tracks: muzTracks.slice(), albums: Object.assign({}, muzAlbums) }, g: curGift() }; }
 
   /* ---------- zapis roboczy i łącze ---------- */
   var tmr = null;
@@ -53,7 +213,8 @@
     clearTimeout(tmr);
     tmr = setTimeout(function () {
       var s = curSet();
-      jset(K_WORK, { d: s.d, t: s.t, m: A.idsToMask(s.ids), xon: Array.from(xon), key: loadedKey, muz: s.muz });
+      jset(K_WORK, { d: s.d, t: s.t, m: A.idsToMask(s.ids), xon: Array.from(xon), key: loadedKey, muz: s.muz, g: s.g });
+      renderGiftPreview();
       A.encodeSet(s).then(function (p) { payload = p; $("share-link").value = A.shareUrl(p); });
     }, 120);
   }
@@ -61,6 +222,7 @@
     var n = sel.size, all = cat ? cat.albums.length : 0, x = xList().length;
     $("sum").textContent = "Zaznaczone: " + n + " z " + all + (lib.length ? " · dodane: " + x + " z " + lib.length : "");
     if (muzCat) renderMuzAlbums();
+    refreshGiftPhotoPicker();
   }
 
   /* ---------- lata i kafelki ---------- */
@@ -307,7 +469,7 @@
     var s = sets(), c = curSet();
     if (!c.ids.length && !c.x.length && !confirm("Zestaw nie ma żadnego albumu. Zapisać pusty?")) return;
     if (s[key] && key !== loadedKey && !confirm("Zestaw „" + key + "” już jest. Zastąpić go?")) return;
-    s[key] = { d: c.d, t: c.t, m: A.idsToMask(c.ids), x: c.x, muz: c.muz, saved: new Date().toISOString() };
+    s[key] = { d: c.d, t: c.t, m: A.idsToMask(c.ids), x: c.x, muz: c.muz, g: c.g, saved: new Date().toISOString() };
     if (!jset(K_SETS, s)) return;
     loadedKey = key; fillSetList(key); changed();
     status("st-set", "Zapisany zestaw „" + key + "”: " + (c.ids.length + c.x.length) + " " + A.plural(c.ids.length + c.x.length, "album", "albumy", "albumów") + ".");
@@ -460,6 +622,7 @@
     };
     if (muzJ.muzyka) data.muzyka = muzJ.muzyka;
     if (muzJ.muzykaAlbumow) data.muzykaAlbumow = muzJ.muzykaAlbumow;
+    if (c.g && c.g.on) data.tablica = A.packGift(c.g);
     var name = "albumy-" + slug(c.d || c.t || "zestawy") + "-" + todayStamp() + ".json";
     var blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json;charset=utf-8" });
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
@@ -693,7 +856,56 @@
   window.__albumyTest = { fetchMeta: fetchMeta, fetchMusicTitle: A.fetchMusicTitle, parseMusicLink: A.parseMusicLink, parseBackup: parseBackup, probeStore: probeStore };
 
   /* ---------- start ---------- */
-  Promise.all([A.loadCatalog(), A.loadMusicCatalog()]).then(function (r) {
+
+  /* ---------- zdarzenia Tablicy podarunkowej ---------- */
+  ["gift-on", "gift-theme", "gift-shape", "gift-fill"].forEach(function (id) {
+    if ($(id)) $(id).addEventListener("change", function () { changed(); });
+  });
+  if ($("gift-photo-pick")) {
+    $("gift-photo-pick").addEventListener("change", function () {
+      if (this.value && $("gift-photo-url")) $("gift-photo-url").value = "";
+      changed();
+    });
+  }
+  if ($("gift-photo-url")) {
+    $("gift-photo-url").addEventListener("input", function () {
+      if (this.value.trim() && $("gift-photo-pick")) $("gift-photo-pick").value = "";
+      changed();
+    });
+  }
+  if ($("in-person")) {
+    $("in-person").addEventListener("input", updatePersonHits);
+    $("in-person").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); if ($("btn-person-set")) $("btn-person-set").click(); }
+    });
+  }
+  function applyPersonSelection(replace) {
+    var q = $("in-person") ? $("in-person").value.trim() : "";
+    if (!q) return status("gift-layout-info", "Najpierw wpisz imię lub hasło (np. Monika, Lwówek).", true);
+    var res = findByPersonOrKeyword(q);
+    if (!res.ids.length) return status("gift-layout-info", "Nie znalazłem albumów dla „" + q + "”.", true);
+    if (replace) { sel.clear(); xon.clear(); }
+    res.ids.forEach(function (n) { sel.add(n); });
+    if ($("gift-on")) $("gift-on").checked = true;
+    // Auto-fill dedication if empty or previously auto-filled
+    var curD = ded();
+    if (!curD || curD === lastAutoDed) {
+      var autoD = A.autoDedication(q);
+      $("in-ded").value = autoD;
+      lastAutoDed = autoD;
+    }
+    if (!ttl()) $("in-title").value = "Albumy dla: " + q;
+    repaintAll();
+    renderGiftPreview();
+    status("st-set", (replace ? "Ułożyłem tablicę: " : "Dodałem do zestawu: ") + res.ids.length + " " + A.plural(res.ids.length, "album", "albumy", "albumów") + " dla „" + q + "”.");
+  }
+  if ($("btn-person-set")) $("btn-person-set").addEventListener("click", function () { applyPersonSelection(true); });
+  if ($("btn-person-add")) $("btn-person-add").addEventListener("click", function () { applyPersonSelection(false); });
+
+  Promise.all([A.loadCatalog(), A.loadMusicCatalog(), A.loadFacesIndex()]).then(function (r) {
+    facesIdx = r[2] || {};
+    var fCount = Object.keys(facesIdx).length;
+    if ($("faces-status")) $("faces-status").textContent = fCount ? " (w tym indeks twarzy: " + fCount + " osób)" : " (tytuły albumów; po opisaniu kart dojdzie indeks twarzy)";
     cat = r[0];
     muzCat = r[1];
     probeStore();
@@ -706,6 +918,7 @@
       xon = new Set((w.xon || []).filter(function (u) { return libFind(u); }));
       loadedKey = w.key || "";
       applyMuz(w.muz);
+      applyGiftUi(w.g);
     } else {
       sel = new Set(cat.albums.map(function (a) { return a.n; }));
       xon = new Set(lib.map(function (a) { return a.u; }));

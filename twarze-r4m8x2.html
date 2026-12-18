@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Karty twarzy · Albumy rodzinne</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M10 15h80a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H45L25 90V71H10a8 8 0 0 1-8-8V23a8 8 0 0 1 8-8z' fill='%23fff' stroke='%23111' stroke-width='6'/%3E%3Ccircle cx='32' cy='43' r='6'/%3E%3Ccircle cx='50' cy='43' r='6'/%3E%3Ccircle cx='68' cy='43' r='6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261218a">
+<style>
+  .tw-main{max-width:1280px;margin:0 auto;padding:6px 16px 120px}
+  .tw-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:12px 16px;margin:14px 0}
+  .tw-bar.sticky{position:sticky;top:8px;z-index:25;background:var(--paper)}
+  .tw-stats{font-family:Bangers,Impact,sans-serif;font-size:24px;letter-spacing:.04em}
+  .tw-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .tw-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  .tw-fbtn{font-family:Bangers,Impact,sans-serif;font-size:18px;letter-spacing:.04em;padding:5px 12px;border:2px solid var(--ink);background:#fff;cursor:pointer;box-shadow:2px 2px 0 var(--ink)}
+  .tw-fbtn.active{background:var(--yellow)}
+  .tw-search{flex:1 1 240px;font:inherit;font-size:19px;padding:6px 10px;border:2px solid var(--ink);background:#fff}
+
+  /* Dodawanie nowej twarzy */
+  .add-box{background:#fff9e6;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:14px 16px;margin:16px 0}
+  .add-box h2{margin:0 0 8px;font-family:Bangers,Impact,sans-serif;font-weight:400;font-size:28px;letter-spacing:.05em}
+  .add-grid{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start}
+  .add-prev{width:150px;height:150px;border:3px solid var(--ink);background:#f3ecd8;display:flex;align-items:center;justify-content:center;overflow:hidden;text-align:center;font-size:15px;color:#555;border-radius:10px}
+  .add-prev img{width:100%;height:100%;object-fit:cover;display:block}
+  @media (max-width:600px){.add-grid{grid-template-columns:1fr}.add-prev{margin:0 auto}}
+
+  /* Siatka kart twarzy */
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:16px;margin-top:14px}
+  .card{background:#fff;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:12px;display:flex;flex-direction:column;gap:8px;transition:transform .1s,border-color .15s}
+  .card.named{border-color:#237a3b;background:#f4fff6}
+  .card.skipped{opacity:.52;background:#f3f1ec;border-style:dashed}
+  .card.custom{border-color:var(--blue);background:#f2f8ff}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:16px}
+  .card-id{font-family:Bangers,Impact,sans-serif;font-size:21px;letter-spacing:.05em;background:var(--ink);color:#fff;padding:1px 8px}
+  .card.named .card-id{background:#237a3b}
+  .card.custom .card-id{background:var(--blue)}
+  .card-cnt{font-weight:bold;color:#444}
+  .card-photo-wrap{display:flex;gap:8px;align-items:flex-start}
+  .card-main-img{width:146px;height:146px;flex:0 0 146px;border:3px solid var(--ink);border-radius:8px;overflow:hidden;background:#eee}
+  .card-main-img img{width:100%;height:100%;object-fit:cover;display:block}
+  .card-samples{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+  .card-samples img{width:66px;height:66px;object-fit:cover;border:2px solid var(--ink);border-radius:6px;background:#eee;display:block}
+  .card-input{font:inherit;font-size:22px;padding:8px 10px;border:3px solid var(--ink);background:#fffdf6;width:100%;border-radius:4px}
+  .card-input:focus{outline:3px solid var(--blue);background:#fff}
+  .card.named .card-input{border-color:#237a3b;background:#fff}
+  .card-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto}
+  .card-albs{font-size:15px}
+  .card-albs summary{cursor:pointer;color:var(--blue);font-weight:bold;user-select:none}
+  .card-albs ul{margin:6px 0 0;padding-left:18px;max-height:140px;overflow-y:auto;font-size:14px;line-height:1.25}
+  .btn-sm{font-family:Bangers,Impact,sans-serif;font-size:16px;letter-spacing:.04em;padding:3px 10px;border:2px solid var(--ink);background:#fff;cursor:pointer;box-shadow:2px 2px 0 var(--ink)}
+  .btn-sm.warn{background:#ffd9d9}
+  .tw-toast{min-height:1.4em;font-size:18px;color:var(--blue);margin:6px 0;font-weight:bold}
+  .tw-toast.err{color:var(--red)}
+</style>
+</head>
+<body class="editor">
+<header class="hero">
+  <p class="kick">Karty twarzy do opisania</p>
+  <h1 class="boom">Kto jest na zdjęciach?</h1>
+  <div class="hero-tools">
+    <a href="edytor-r4m8x2.html" class="btn ghost">← Wróć do edytora albumów</a>
+  </div>
+</header>
+
+<main class="tw-main">
+  <div class="tw-bar sticky">
+    <span class="tw-stats" id="tw-stats">Ładuję karty twarzy…</span>
+    <div class="tw-actions">
+      <button type="button" class="btn big" id="btn-dl-top">💾 Pobierz plik dla Zbycha</button>
+      <button type="button" class="btn ghost" id="btn-copy-top">📋 Kopiuj listę tekstową</button>
+      <button type="button" class="btn ghost" id="btn-load-json">📂 Wczytaj wcześniejszy JSON</button>
+      <input type="file" id="in-load-json" accept=".json,application/json" hidden>
+    </div>
+  </div>
+  <p class="tw-toast" id="tw-toast"></p>
+
+  <section class="add-box" id="add-box">
+    <h2>➕ Dodaj nową twarz <small style="font-family:'Patrick Hand',sans-serif;font-size:18px;opacity:.8">– jeśli kogoś tu brakuje albo kiedyś przybędzie nowa osoba</small></h2>
+    <div class="add-grid">
+      <div class="add-prev" id="add-prev">Podgląd zdjęcia</div>
+      <div>
+        <div class="row">
+          <label class="fld">Wybierz zdjęcie osoby z komputera (wyraźna twarz)
+            <input type="file" id="in-new-photo" accept="image/*">
+          </label>
+          <label class="fld">Imię / opis osoby
+            <input type="text" id="in-new-name" maxlength="80" placeholder="np. Monika, Ciocia Krysia, Wnuk…" autocomplete="off">
+          </label>
+        </div>
+        <div class="row">
+          <label class="fld">Krótka uwaga (opcjonalnie, np. z jakich lat)
+            <input type="text" id="in-new-note" maxlength="120" placeholder="np. z albumów ze Świnoujścia" autocomplete="off">
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn" id="btn-add-face">➕ Dodaj tę twarz do kart</button>
+          <button type="button" class="btn ghost" id="btn-clear-new">Wyczyść formularz</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Karty wykryte z albumów <small>– wpisz imię pod twarzą (zapisuje się samo w przeglądarce)</small></h2>
+    <p class="note" id="tw-meta">Jeśli ta sama osoba powtarza się na dwóch kartach (np. z innych lat), po prostu wpisz to samo imię na obu — Zbychu połączy je w jedną osobę.</p>
+    <div class="tw-filters">
+      <button type="button" class="tw-fbtn active" data-f="all">Wszystkie</button>
+      <button type="button" class="tw-fbtn" data-f="todo">Do opisania</button>
+      <button type="button" class="tw-fbtn" data-f="named">Opisane</button>
+      <button type="button" class="tw-fbtn" data-f="skipped">Pominięte</button>
+      <button type="button" class="tw-fbtn" data-f="custom">Dodane ręcznie</button>
+      <input type="search" id="tw-search" class="tw-search" placeholder="Szukaj po imieniu albo tytule albumu…" autocomplete="off">
+    </div>
+    <div id="cards" class="cards">
+      <p class="loading">Ładuję karty twarzy…</p>
+    </div>
+  </section>
+
+  <div class="tw-bar" style="margin-top:24px">
+    <span class="note" style="margin:0">Gotowe? Pobierz plik <code>twarze_opisane.json</code> i wrzuć go Zbychowi w czacie — na tej podstawie powstanie indeks twarzy do edytora.</span>
+    <div class="tw-actions">
+      <button type="button" class="btn big" id="btn-dl-bot">💾 Pobierz plik dla Zbycha</button>
+      <button type="button" class="btn ghost" id="btn-copy-bot">📋 Kopiuj listę tekstową</button>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var STORE_KEY = "albumy.twarze.v1";
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  var data = null;
+  var state = { labels: {}, skipped: {}, custom: [] };
+  var curFilter = "all";
+  var pendingPhotoDataUrl = "";
+
+  function toast(msg, err) {
+    var el = $("tw-toast");
+    el.textContent = msg || "";
+    el.classList.toggle("err", !!err);
+  }
+  function loadState() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (raw && typeof raw === "object") {
+        state.labels = raw.labels || {};
+        state.skipped = raw.skipped || {};
+        state.custom = Array.isArray(raw.custom) ? raw.custom : [];
+      }
+    } catch (e) {}
+  }
+  function saveState() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    } catch (e) {
+      toast("Uwaga: przeglądarka ma pełną pamięć — użyj przycisku „Pobierz plik dla Zbycha”, żeby zapisać pracę.", true);
+    }
+  }
+
+  function updateStats() {
+    var total = data ? data.clusters.length : 0;
+    var named = 0, skipped = 0;
+    if (data) {
+      data.clusters.forEach(function (c) {
+        if ((state.labels[c.id] || "").trim()) named++;
+        else if (state.skipped[c.id]) skipped++;
+      });
+    }
+    var customNamed = state.custom.filter(function (x) { return (x.name || "").trim(); }).length;
+    $("tw-stats").textContent = "Opisano: " + (named + customNamed) + " (z " + total + " kart" +
+      (state.custom.length ? " + " + state.custom.length + " dodanych" : "") +
+      (skipped ? " · pominięte: " + skipped : "") + ")";
+  }
+
+  function resizeImageToSquareDataUrl(file, maxSide) {
+    maxSide = maxSide || 240;
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("Nie udało się odczytać pliku")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("To nie jest poprawny obrazek")); };
+        img.onload = function () {
+          var s = Math.min(img.width, img.height);
+          var sx = Math.floor((img.width - s) / 2);
+          var sy = Math.floor((img.height - s) / 2);
+          var cv = document.createElement("canvas");
+          cv.width = maxSide; cv.height = maxSide;
+          var ctx = cv.getContext("2d");
+          ctx.drawImage(img, sx, sy, s, s, 0, 0, maxSide, maxSide);
+          resolve(cv.toDataURL("image/jpeg", 0.84));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function matchesFilter(kind, id, name, skipped, albumsText, q) {
+    if (curFilter === "todo" && (name || skipped || kind === "custom")) return false;
+    if (curFilter === "named" && !name) return false;
+    if (curFilter === "skipped" && !skipped) return false;
+    if (curFilter === "custom" && kind !== "custom") return false;
+    if (q) {
+      var hay = (id + " " + name + " " + albumsText).toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  }
+
+  function renderCards() {
+    var box = $("cards");
+    if (!data) return;
+    var q = ($("tw-search").value || "").trim().toLowerCase();
+    var html = "";
+    var shown = 0;
+
+    // 1. Custom faces added by Stach
+    state.custom.forEach(function (cf, idx) {
+      var nm = (cf.name || "").trim();
+      if (!matchesFilter("custom", cf.id, nm, false, cf.note || "", q)) return;
+      shown++;
+      html += '<article class="card custom' + (nm ? " named" : "") + '" data-custom="' + idx + '">' +
+        '<div class="card-head"><span class="card-id">+' + esc(cf.id) + '</span><span class="card-cnt">Dodana ręcznie</span></div>' +
+        '<div class="card-photo-wrap"><div class="card-main-img"><img alt="" src="' + esc(cf.imgDataUrl) + '"></div>' +
+        (cf.note ? '<div style="font-size:15px;color:#444">' + esc(cf.note) + '</div>' : '') + '</div>' +
+        '<input type="text" class="card-input custom-name" value="' + esc(cf.name || "") + '" placeholder="Wpisz imię / opis…">' +
+        '<div class="card-foot"><span style="font-size:14px;opacity:.75">Nowa osoba</span>' +
+        '<button type="button" class="btn-sm warn btn-del-custom">Usuń</button></div>' +
+        '</article>';
+    });
+
+    // 2. Detected clusters
+    data.clusters.forEach(function (c) {
+      var nm = (state.labels[c.id] || "").trim();
+      var sk = !!state.skipped[c.id];
+      var albText = (c.albums || []).map(function (a) { return a.y + " " + a.t; }).join(" ");
+      if (!matchesFilter("cluster", c.id, nm, sk, albText, q)) return;
+      shown++;
+      var samplesHtml = (c.samples || []).slice(0, 2).map(function (s) {
+        return '<img loading="lazy" alt="" src="' + esc(s) + '">';
+      }).join("");
+      var albListHtml = (c.albums || []).slice(0, 40).map(function (a) {
+        return '<li>' + esc((a.y ? a.y + " · " : "") + a.t) + '</li>';
+      }).join("");
+      html += '<article class="card' + (nm ? " named" : "") + (sk ? " skipped" : "") + '" data-id="' + esc(c.id) + '">' +
+        '<div class="card-head"><span class="card-id">#' + esc(c.id) + '</span><span class="card-cnt">' + c.albumCount + ' alb.</span></div>' +
+        '<div class="card-photo-wrap">' +
+          '<div class="card-main-img"><img loading="lazy" alt="" src="' + esc(c.img) + '"></div>' +
+          (samplesHtml ? '<div class="card-samples">' + samplesHtml + '</div>' : '') +
+        '</div>' +
+        '<input type="text" class="card-input cluster-name" value="' + esc(state.labels[c.id] || "") + '" placeholder="Wpisz imię / opis…">' +
+        '<div class="card-foot">' +
+          '<details class="card-albs"><summary>Albumy (' + c.albumCount + ')</summary><ul>' + albListHtml + '</ul></details>' +
+          '<button type="button" class="btn-sm btn-skip">' + (sk ? "Przywróć" : "Pomiń") + '</button>' +
+        '</div>' +
+        '</article>';
+    });
+
+    box.innerHTML = shown ? html : '<p class="empty">Brak kart pasujących do wybranego filtra.</p>';
+    updateStats();
+  }
+
+  function buildExportObject() {
+    var cleanLabels = {};
+    Object.keys(state.labels).forEach(function (k) {
+      var v = String(state.labels[k] || "").trim();
+      if (v) cleanLabels[k] = v;
+    });
+    var skippedList = Object.keys(state.skipped).filter(function (k) { return state.skipped[k] && !cleanLabels[k]; });
+    return {
+      format: "albumy-twarze",
+      v: 1,
+      exportedAt: new Date().toISOString(),
+      labels: cleanLabels,
+      skipped: skippedList,
+      customFaces: state.custom.map(function (x) {
+        return { id: x.id, name: (x.name || "").trim(), note: (x.note || "").trim(), imgDataUrl: x.imgDataUrl };
+      })
+    };
+  }
+
+  function downloadExport() {
+    var obj = buildExportObject();
+    var count = Object.keys(obj.labels).length + obj.customFaces.length;
+    var blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "twarze_opisane.json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    toast("Pobrano plik twarze_opisane.json (" + count + " opisanych/dodanych twarzy). Możesz go wysłać Zbychowi w czacie!");
+  }
+
+  function copyTextList() {
+    var obj = buildExportObject();
+    var lines = [];
+    if (data) {
+      data.clusters.forEach(function (c) {
+        if (obj.labels[c.id]) lines.push("#" + c.id + ": " + obj.labels[c.id] + " (" + c.albumCount + " alb.)");
+      });
+    }
+    obj.customFaces.forEach(function (cf) {
+      lines.push("+" + cf.id + ": " + (cf.name || "(bez nazwy)") + (cf.note ? " — " + cf.note : "") + " [zdjęcie w JSON]");
+    });
+    if (!lines.length) { toast("Najpierw wpisz chociaż jedno imię na kartach.", true); return; }
+    var text = lines.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast("Skopiowano listę (" + lines.length + " pozycji) do schowka!");
+      }, function () { fallbackCopy(text); });
+    } else fallbackCopy(text);
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("Skopiowano listę do schowka!"); }
+    catch (e) { toast("Nie udało się skopiować — użyj przycisku Pobierz plik.", true); }
+    ta.remove();
+  }
+
+  // Events: card inputs & buttons
+  $("cards").addEventListener("input", function (e) {
+    var card = e.target.closest(".card"); if (!card) return;
+    if (e.target.classList.contains("cluster-name")) {
+      var id = card.dataset.id, val = e.target.value;
+      if (val.trim()) { state.labels[id] = val; delete state.skipped[id]; }
+      else delete state.labels[id];
+      card.classList.toggle("named", !!val.trim());
+      card.classList.remove("skipped");
+      saveState(); updateStats();
+    } else if (e.target.classList.contains("custom-name")) {
+      var idx = +card.dataset.custom;
+      if (state.custom[idx]) {
+        state.custom[idx].name = e.target.value;
+        card.classList.toggle("named", !!e.target.value.trim());
+        saveState(); updateStats();
+      }
+    }
+  });
+
+  $("cards").addEventListener("click", function (e) {
+    var card = e.target.closest(".card"); if (!card) return;
+    if (e.target.classList.contains("btn-skip")) {
+      var id = card.dataset.id;
+      if (state.skipped[id]) delete state.skipped[id];
+      else state.skipped[id] = true;
+      saveState(); renderCards();
+    } else if (e.target.classList.contains("btn-del-custom")) {
+      var idx = +card.dataset.custom;
+      if (confirm("Usunąć tę ręcznie dodaną kartę?")) {
+        state.custom.splice(idx, 1);
+        saveState(); renderCards();
+      }
+    }
+  });
+
+  // Add new face
+  $("in-new-photo").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    resizeImageToSquareDataUrl(f, 240).then(function (url) {
+      pendingPhotoDataUrl = url;
+      $("add-prev").innerHTML = '<img alt="Podgląd" src="' + url + '">';
+      toast("Zdjęcie wczytane — wpisz imię i kliknij „Dodaj tę twarz do kart”.");
+    }).catch(function (err) { toast(err.message, true); });
+  });
+  $("btn-add-face").addEventListener("click", function () {
+    var name = $("in-new-name").value.trim();
+    var note = $("in-new-note").value.trim();
+    if (!pendingPhotoDataUrl) { toast("Najpierw wybierz zdjęcie twarzy z komputera.", true); return; }
+    if (!name) { toast("Wpisz imię lub opis tej osoby.", true); return; }
+    var nextId = "nowa" + (state.custom.length + 1);
+    state.custom.unshift({ id: nextId, name: name, note: note, imgDataUrl: pendingPhotoDataUrl });
+    pendingPhotoDataUrl = "";
+    $("in-new-photo").value = "";
+    $("in-new-name").value = "";
+    $("in-new-note").value = "";
+    $("add-prev").textContent = "Podgląd zdjęcia";
+    saveState();
+    curFilter = "all";
+    document.querySelectorAll(".tw-fbtn").forEach(function (b) { b.classList.toggle("active", b.dataset.f === "all"); });
+    renderCards();
+    toast("Dodano nową kartę: " + name + "!");
+  });
+  $("btn-clear-new").addEventListener("click", function () {
+    pendingPhotoDataUrl = "";
+    $("in-new-photo").value = ""; $("in-new-name").value = ""; $("in-new-note").value = "";
+    $("add-prev").textContent = "Podgląd zdjęcia";
+  });
+
+  // Filters & search
+  document.querySelectorAll(".tw-fbtn").forEach(function (b) {
+    b.addEventListener("click", function () {
+      curFilter = b.dataset.f;
+      document.querySelectorAll(".tw-fbtn").forEach(function (x) { x.classList.toggle("active", x === b); });
+      renderCards();
+    });
+  });
+  $("tw-search").addEventListener("input", renderCards);
+
+  // Export & Import JSON
+  $("btn-dl-top").addEventListener("click", downloadExport);
+  $("btn-dl-bot").addEventListener("click", downloadExport);
+  $("btn-copy-top").addEventListener("click", copyTextList);
+  $("btn-copy-bot").addEventListener("click", copyTextList);
+  $("btn-load-json").addEventListener("click", function () { $("in-load-json").click(); });
+  $("in-load-json").addEventListener("change", function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var j = JSON.parse(r.result);
+        if (j.labels && typeof j.labels === "object") Object.assign(state.labels, j.labels);
+        if (Array.isArray(j.skipped)) j.skipped.forEach(function (id) { state.skipped[id] = true; });
+        if (Array.isArray(j.customFaces)) {
+          var have = {};
+          state.custom.forEach(function (x) { have[x.id + "|" + x.name] = 1; });
+          j.customFaces.forEach(function (cf) {
+            if (!have[cf.id + "|" + cf.name] && cf.imgDataUrl) state.custom.push(cf);
+          });
+        }
+        saveState(); renderCards();
+        toast("Wczytano zapisane opisy z pliku JSON!");
+      } catch (e) { toast("Nie udało się odczytać pliku JSON: " + e.message, true); }
+    };
+    r.readAsText(f, "utf-8");
+    this.value = "";
+  });
+
+  // Boot
+  loadState();
+  fetch("twarze_data.json?v=20261218a").then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(function (j) {
+    data = j;
+    $("tw-meta").textContent = "Przeskanowano " + j.scannedAlbums + " okładek albumów, wykryto " + j.totalFacesDetected +
+      " wyraźnych twarzy i zebrano " + j.clusters.length + " najczęstszych kart. Jeśli ta sama osoba powtarza się na dwóch kartach, wpisz to samo imię — Zbychu połączy je razem.";
+    renderCards();
+  }).catch(function (e) {
+    $("cards").innerHTML = '<p class="empty">Nie udało się wczytać danych twarzy (' + esc(e.message) + '). Odśwież stronę za chwilę.</p>';
+  });
+})();
+</script>
+</body>
+</html>
