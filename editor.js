@@ -911,17 +911,84 @@
     names.sort(function (a, b) { return (faceIds(b).length - faceIds(a).length) || a.localeCompare(b, "pl"); });
     if (!names.length) { box.innerHTML = ""; box.hidden = true; return; }
     box.hidden = false;
-    box.innerHTML = '<span class="chips-label">Osoby z kart twarzy (kliknij, żeby ułożyć tablicę):</span>' + names.map(function (p) {
+    box.innerHTML = '<span class="chips-label">Osoby z kart twarzy (kliknij, żeby ułożyć tablicę):</span>' +
+      '<label class="multi-toggle" title="Gdy zaznaczone, kolejne kliknięte osoby są dokładane do tablicy zamiast ją zastępować"><input type="checkbox" id="person-multi"> Łącz kilka osób (dodawaj zamiast zastępować)</label>' +
+      names.map(function (p) {
       return '<button type="button" class="pchip" data-p="' + esc(p) + '" title="Ułóż tablicę dla: ' + esc(p) + '">' + esc(p) + ' <b>(' + faceIds(p).length + ')</b></button>';
     }).join("");
+  }
+  var multiPeople = [];
+  function multiOn() { return !!($("person-multi") && $("person-multi").checked); }
+  function joinNames(list) {
+    if (list.length <= 1) return list.join("");
+    return list.slice(0, -1).join(", ") + " i " + list[list.length - 1];
+  }
+  function multiDedication(list) {
+    var gens = list.map(function (p) {
+      return A.autoDedication(p).replace(/^Dla /, "").replace(/ — wspomnienia z naszych albumów$/, "");
+    });
+    return "Dla " + joinNames(gens) + " — wspomnienia z naszych albumów";
+  }
+  function paintMultiChips() {
+    document.querySelectorAll(".pchip").forEach(function (x) { x.classList.toggle("active", multiPeople.indexOf(x.dataset.p) !== -1); });
+  }
+  /* Po odświeżeniu strony lastAutoDed jest puste; dedykację w stylu "Dla … — wspomnienia z naszych albumów" uznajemy za automatyczną. */
+  function dedIsAuto() {
+    var d = ded();
+    return !d || d === lastAutoDed || /^Dla .+ — wspomnienia z naszych albumów$/.test(d);
+  }
+  function applyMultiPerson(name) {
+    var res = findByPersonOrKeyword(name);
+    var at = multiPeople.indexOf(name);
+    if (at !== -1) {
+      // ponowne kliknięcie tej samej osoby zdejmuje ją z tablicy (zostają albumy pozostałych wybranych osób)
+      multiPeople.splice(at, 1);
+      var keep = {};
+      multiPeople.forEach(function (p) { findByPersonOrKeyword(p).ids.forEach(function (n) { keep[n] = 1; }); });
+      res.ids.forEach(function (n) { if (!keep[n]) sel.delete(n); });
+    } else {
+      // pierwsza osoba w trybie łączenia zaczyna nową tablicę (zamiast dokładać do wszystkich albumów)
+      if (!multiPeople.length) { sel.clear(); xon.clear(); }
+      multiPeople.push(name);
+      res.ids.forEach(function (n) { sel.add(n); });
+    }
+    if ($("gift-on")) $("gift-on").checked = true;
+    var label = joinNames(multiPeople);
+    if ($("in-person")) $("in-person").value = label;
+    var curD = ded();
+    if (dedIsAuto() && multiPeople.length) {
+      var autoD = multiPeople.length === 1 ? A.autoDedication(multiPeople[0]) : multiDedication(multiPeople);
+      $("in-ded").value = autoD;
+      lastAutoDed = autoD;
+    }
+    if (multiPeople.length && (!ttl() || /^Albumy dla: /.test(ttl()))) $("in-title").value = "Albumy dla: " + label;
+    repaintAll();
+    renderGiftPreview();
+    paintMultiChips();
+    updatePersonHits();
+    var total = sel.size + xList().length;
+    status("st-set", (at !== -1 ? "Zdjąłem z tablicy: " : "Dołożyłem do tablicy: ") + name + ". Wybrane osoby: " + (label || "brak") +
+      ". W zestawie: " + total + " " + A.plural(total, "album", "albumy", "albumów") + ".");
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest(".pchip");
     if (!b) return;
+    if (multiOn()) { applyMultiPerson(b.dataset.p); return; }
+    multiPeople = [b.dataset.p];
     if ($("in-person")) $("in-person").value = b.dataset.p;
     updatePersonHits();
     applyPersonSelection(true);
     document.querySelectorAll(".pchip").forEach(function (x) { x.classList.toggle("active", x === b); });
+  });
+  document.addEventListener("change", function (e) {
+    if (!e.target || e.target.id !== "person-multi") return;
+    if (e.target.checked) {
+      var act = document.querySelector(".pchip.active");
+      multiPeople = act ? [act.dataset.p] : [];
+      status("st-set", "Łączenie osób włączone: klikaj kolejne osoby, a ich albumy będą dokładane do tablicy. Ponowne kliknięcie osoby ją zdejmuje. Własna dedykacja zostaje bez zmian.");
+    } else {
+      multiPeople = [];
+    }
   });
   function applyPersonSelection(replace) {
     var q = $("in-person") ? $("in-person").value.trim() : "";

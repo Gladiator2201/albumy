@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M10 15h80a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H45L25 90V71H10a8 8 0 0 1-8-8V23a8 8 0 0 1 8-8z' fill='%23fff' stroke='%23111' stroke-width='6'/%3E%3Ccircle cx='32' cy='43' r='6'/%3E%3Ccircle cx='50' cy='43' r='6'/%3E%3Ccircle cx='68' cy='43' r='6'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Patrick+Hand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261218b">
+<link rel="stylesheet" href="style.css?v=20261218c">
 <style>
   .tw-main{max-width:1280px;margin:0 auto;padding:6px 16px 120px}
   .tw-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:12px 16px;margin:14px 0}
@@ -109,8 +109,8 @@
     <h2>Karty wykryte z albumów <small>– wpisz imię pod twarzą (zapisuje się samo w przeglądarce)</small></h2>
     <p class="note" id="tw-meta">Jeśli ta sama osoba powtarza się na dwóch kartach (np. z innych lat), po prostu wpisz to samo imię na obu — Zbychu połączy je w jedną osobę.</p>
     <div class="tw-filters">
-      <button type="button" class="tw-fbtn active" data-f="all">Wszystkie</button>
-      <button type="button" class="tw-fbtn" data-f="todo">Do opisania</button>
+      <button type="button" class="tw-fbtn active" data-f="todo">Do opisania</button>
+      <button type="button" class="tw-fbtn" data-f="all">Wszystkie</button>
       <button type="button" class="tw-fbtn" data-f="named">Opisane</button>
       <button type="button" class="tw-fbtn" data-f="skipped">Pominięte</button>
       <button type="button" class="tw-fbtn" data-f="custom">Dodane ręcznie</button>
@@ -143,7 +143,7 @@
 
   var data = null;
   var state = { labels: {}, skipped: {}, custom: [] };
-  var curFilter = "all";
+  var curFilter = "todo";
   var pendingPhotoDataUrl = "";
 
   function toast(msg, err) {
@@ -169,6 +169,21 @@
     }
   }
 
+  function updateFilterCounts() {
+    if (!data) return;
+    var c = { all: data.clusters.length, todo: 0, named: 0, skipped: 0, custom: state.custom.length };
+    data.clusters.forEach(function (cl) {
+      if (String(state.labels[cl.id] || "").trim()) c.named++;
+      else if (state.skipped[cl.id]) c.skipped++;
+      else c.todo++;
+    });
+    state.custom.forEach(function (x) { if (String(x.name || "").trim()) c.named++; });
+    var base = { todo: "Do opisania", all: "Wszystkie", named: "Opisane", skipped: "Pominięte", custom: "Dodane ręcznie" };
+    document.querySelectorAll(".tw-fbtn").forEach(function (b) {
+      var f = b.dataset.f;
+      b.textContent = base[f] + " (" + c[f] + ")";
+    });
+  }
   function updateStats() {
     var total = data ? data.clusters.length : 0;
     var named = 0, skipped = 0;
@@ -269,8 +284,9 @@
         '</article>';
     });
 
-    box.innerHTML = shown ? html : '<p class="empty">Brak kart pasujących do wybranego filtra.</p>';
+    box.innerHTML = shown ? html : '<p class="empty">' + (curFilter === "todo" && !q ? "Wszystkie karty są już opisane albo pominięte. Kliknij „Wszystkie”, żeby je zobaczyć." : "Brak kart pasujących do wybranego filtra.") + '</p>';
     updateStats();
+    updateFilterCounts();
   }
 
   function buildExportObject() {
@@ -445,16 +461,29 @@
   loadState();
   var hadLocal = false;
   try { hadLocal = !!localStorage.getItem(STORE_KEY); } catch (e) {}
-  var preload = hadLocal ? Promise.resolve() : fetch("twarze_opisane.json?v=20261218b").then(function (r) {
+  // Zawsze łączymy zapisane opisy Stacha (twarze_opisane.json) z tym, co jest w tej przeglądarce:
+  // wpis z przeglądarki ma pierwszeństwo, a brakujące opisy i pominięcia z pliku są dopisywane.
+  var preload = fetch("twarze_opisane.json?v=20261218c").then(function (r) {
     return r.ok ? r.json() : null;
   }).then(function (j) {
     if (!j) return;
-    if (j.labels && typeof j.labels === "object") state.labels = Object.assign({}, j.labels);
-    if (Array.isArray(j.skipped)) j.skipped.forEach(function (id) { state.skipped[id] = true; });
-    if (Array.isArray(j.customFaces)) state.custom = j.customFaces.filter(function (cf) { return cf && cf.imgDataUrl; });
+    var pub = (j.labels && typeof j.labels === "object") ? j.labels : {};
+    Object.keys(pub).forEach(function (id) {
+      if (!String(state.labels[id] || "").trim() && !state.skipped[id]) state.labels[id] = pub[id];
+    });
+    if (Array.isArray(j.skipped)) j.skipped.forEach(function (id) {
+      if (!String(state.labels[id] || "").trim()) state.skipped[id] = true;
+    });
+    if (Array.isArray(j.customFaces)) {
+      var have = {};
+      state.custom.forEach(function (x) { have[x.id + "|" + x.name] = 1; });
+      j.customFaces.forEach(function (cf) {
+        if (cf && cf.imgDataUrl && !have[cf.id + "|" + cf.name]) state.custom.push(cf);
+      });
+    }
   }).catch(function () {});
   preload.then(function () {
-  fetch("twarze_data.json?v=20261218b").then(function (r) {
+  fetch("twarze_data.json?v=20261218c").then(function (r) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   }).then(function (j) {
@@ -462,6 +491,7 @@
     $("tw-meta").textContent = "Przeskanowano " + j.scannedAlbums + " okładek albumów, wykryto " + j.totalFacesDetected +
       " wyraźnych twarzy i zebrano " + j.clusters.length + " najczęstszych kart. Jeśli ta sama osoba powtarza się na dwóch kartach, wpisz to samo imię — Zbychu połączy je razem.";
     renderCards();
+    updateFilterCounts();
   }).catch(function (e) {
     $("cards").innerHTML = '<p class="empty">Nie udało się wczytać danych twarzy (' + esc(e.message) + '). Odśwież stronę za chwilę.</p>';
   });
