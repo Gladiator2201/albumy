@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M10 15h80a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H45L25 90V71H10a8 8 0 0 1-8-8V23a8 8 0 0 1 8-8z' fill='%23fff' stroke='%23111' stroke-width='6'/%3E%3Ccircle cx='32' cy='43' r='6'/%3E%3Ccircle cx='50' cy='43' r='6'/%3E%3Ccircle cx='68' cy='43' r='6'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Patrick+Hand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261218a">
+<link rel="stylesheet" href="style.css?v=20261218b">
 <style>
   .tw-main{max-width:1280px;margin:0 auto;padding:6px 16px 120px}
   .tw-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:12px 16px;margin:14px 0}
@@ -443,7 +443,18 @@
 
   // Boot
   loadState();
-  fetch("twarze_data.json?v=20261218a").then(function (r) {
+  var hadLocal = false;
+  try { hadLocal = !!localStorage.getItem(STORE_KEY); } catch (e) {}
+  var preload = hadLocal ? Promise.resolve() : fetch("twarze_opisane.json?v=20261218b").then(function (r) {
+    return r.ok ? r.json() : null;
+  }).then(function (j) {
+    if (!j) return;
+    if (j.labels && typeof j.labels === "object") state.labels = Object.assign({}, j.labels);
+    if (Array.isArray(j.skipped)) j.skipped.forEach(function (id) { state.skipped[id] = true; });
+    if (Array.isArray(j.customFaces)) state.custom = j.customFaces.filter(function (cf) { return cf && cf.imgDataUrl; });
+  }).catch(function () {});
+  preload.then(function () {
+  fetch("twarze_data.json?v=20261218b").then(function (r) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   }).then(function (j) {
@@ -453,6 +464,7 @@
     renderCards();
   }).catch(function (e) {
     $("cards").innerHTML = '<p class="empty">Nie udało się wczytać danych twarzy (' + esc(e.message) + '). Odśwież stronę za chwilę.</p>';
+  });
   });
 })();
 </script>

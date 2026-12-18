@@ -80,29 +80,54 @@
     });
     selEl.innerHTML = html;
   }
+  function foldTxt(s) {
+    s = String(s || "").toLowerCase().replace(/ł/g, "l");
+    try { s = s.normalize("NFD").replace(/[̀-ͯ]/g, ""); } catch (e) {}
+    return s;
+  }
+  function faceIds(person) {
+    var v = facesIdx ? facesIdx[person] : null;
+    if (Array.isArray(v)) return v;
+    if (v && Array.isArray(v.albums)) return v.albums;
+    return [];
+  }
+  /* Osoby z indeksu twarzy pasujące do zapytania (bez polskich znaków też działa).
+     Gdy zapytanie to dokładnie jedno imię (np. "Paulina"), bierzemy tylko tę osobę,
+     a nie osoby z dopiskiem ("Paulina z Austrii"). */
+  function matchedPersons(q) {
+    var fq = foldTxt(String(q || "").trim());
+    if (!fq) return [];
+    var names = Object.keys(facesIdx || {});
+    var exact = names.filter(function (p) { return foldTxt(p) === fq; });
+    if (exact.length) return exact;
+    return names.filter(function (p) {
+      var pl = foldTxt(p);
+      return pl.indexOf(fq) !== -1 || (pl.length >= 3 && fq.indexOf(pl) !== -1);
+    });
+  }
   function findByPersonOrKeyword(q) {
     q = String(q || "").trim().toLowerCase();
-    if (!q || !cat) return { ids: [], byTitle: 0, byFace: 0 };
+    if (!q || !cat) return { ids: [], byTitle: 0, byFace: 0, persons: [] };
     var idSet = new Set(), byTitle = 0, byFace = 0;
-    // 1. Title / year / tags match
-    var words = q.split(/\s+/).filter(Boolean);
+    // 1. Title / year / tags match (bez rozróżniania polskich znaków)
+    var words = foldTxt(q).split(/\s+/).filter(Boolean);
     cat.albums.forEach(function (a) {
-      var hay = lower[a.n] || "";
+      var hay = foldTxt(lower[a.n] || "");
       if (words.every(function (w) { return hay.indexOf(w) !== -1; })) {
         idSet.add(a.n); byTitle++;
       }
     });
     // 2. faces_index.json match (person name -> album IDs)
-    Object.keys(facesIdx || {}).forEach(function (person) {
-      var pl = person.toLowerCase();
-      if (pl.indexOf(q) !== -1 || q.indexOf(pl) !== -1) {
-        (facesIdx[person] || []).forEach(function (n) {
+    var persons = matchedPersons(q);
+    persons.forEach(function (person) {
+      {
+        faceIds(person).forEach(function (n) {
           if (cat.byN[n] && !idSet.has(n)) byFace++;
           if (cat.byN[n]) idSet.add(n);
         });
       }
     });
-    return { ids: Array.from(idSet), byTitle: byTitle, byFace: byFace };
+    return { ids: Array.from(idSet), byTitle: byTitle, byFace: byFace, persons: persons };
   }
   function updatePersonHits() {
     var el = $("person-hits");
@@ -112,7 +137,7 @@
     var res = findByPersonOrKeyword(q);
     var n = res.ids.length;
     if (!n) { el.textContent = "Brak pasujących albumów dla „" + q + "”."; return; }
-    var extra = res.byFace ? " (w tym " + res.byFace + " z indeksu twarzy)" : "";
+    var extra = res.byFace ? " (w tym " + res.byFace + " z indeksu twarzy" + (res.persons.length ? ": " + res.persons.join(", ") : "") + ")" : "";
     el.textContent = "Znaleziono: " + n + " " + A.plural(n, "album", "albumy", "albumów") + extra;
   }
   function stopGiftPreviewTimers() {
@@ -879,6 +904,25 @@
       if (e.key === "Enter") { e.preventDefault(); if ($("btn-person-set")) $("btn-person-set").click(); }
     });
   }
+  function renderPersonChips() {
+    var box = $("person-chips");
+    if (!box) return;
+    var names = Object.keys(facesIdx || {}).filter(function (p) { return faceIds(p).length; });
+    names.sort(function (a, b) { return (faceIds(b).length - faceIds(a).length) || a.localeCompare(b, "pl"); });
+    if (!names.length) { box.innerHTML = ""; box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = '<span class="chips-label">Osoby z kart twarzy (kliknij, żeby ułożyć tablicę):</span>' + names.map(function (p) {
+      return '<button type="button" class="pchip" data-p="' + esc(p) + '" title="Ułóż tablicę dla: ' + esc(p) + '">' + esc(p) + ' <b>(' + faceIds(p).length + ')</b></button>';
+    }).join("");
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".pchip");
+    if (!b) return;
+    if ($("in-person")) $("in-person").value = b.dataset.p;
+    updatePersonHits();
+    applyPersonSelection(true);
+    document.querySelectorAll(".pchip").forEach(function (x) { x.classList.toggle("active", x === b); });
+  });
   function applyPersonSelection(replace) {
     var q = $("in-person") ? $("in-person").value.trim() : "";
     if (!q) return status("gift-layout-info", "Najpierw wpisz imię lub hasło (np. Monika, Lwówek).", true);
@@ -890,7 +934,8 @@
     // Auto-fill dedication if empty or previously auto-filled
     var curD = ded();
     if (!curD || curD === lastAutoDed) {
-      var autoD = A.autoDedication(q);
+      var mp = matchedPersons(q);
+      var autoD = A.autoDedication(mp.length === 1 && foldTxt(mp[0]) === foldTxt(q) ? mp[0] : q);
       $("in-ded").value = autoD;
       lastAutoDed = autoD;
     }
@@ -906,6 +951,7 @@
     facesIdx = r[2] || {};
     var fCount = Object.keys(facesIdx).length;
     if ($("faces-status")) $("faces-status").textContent = fCount ? " (w tym indeks twarzy: " + fCount + " osób)" : " (tytuły albumów; po opisaniu kart dojdzie indeks twarzy)";
+    renderPersonChips();
     cat = r[0];
     muzCat = r[1];
     probeStore();

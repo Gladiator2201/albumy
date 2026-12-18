@@ -322,3 +322,11 @@ body.gift-mode .foot{color:rgba(248,241,220,.65)}
   .gift-ded{font-size:clamp(16px,4vw,22px)}
   .gift-muz-btn{font-size:15px;padding:4px 10px}
 }
+
+/* ---------- osoby z kart twarzy (chipy w Tablicy podarunkowej) ---------- */
+.person-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}
+.person-chips .chips-label{font-size:16px;opacity:.8;margin-right:4px}
+.pchip{font:inherit;font-size:17px;cursor:pointer;background:#fff;border:2px solid var(--ink);border-radius:999px;padding:2px 11px;box-shadow:2px 2px 0 var(--ink)}
+.pchip b{color:var(--red)}
+.pchip:hover{background:var(--yellow)}
+.pchip.active{background:var(--yellow);outline:3px solid var(--blue)}

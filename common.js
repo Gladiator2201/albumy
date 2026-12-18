@@ -1,7 +1,7 @@
 /* Albumy – wspólne funkcje (katalog, okładki, łącza do udostępniania) */
 (function (global) {
   "use strict";
-  var VER = "20261218a";
+  var VER = "20261218b";
   var CANONICAL = "https://gladiator2201.github.io/albumy/";
   var LH3 = "https://lh3.googleusercontent.com/pw/";
   var catalog = null;
@@ -376,8 +376,19 @@
   function autoDedication(name) {
     name = String(name || "").trim();
     if (!name) return "";
+    // Imiona z dopiskiem (np. "Halina z Płakowic"): odmieniamy samo imię, resztę zostawiamy
+    var parts = name.split(/\s+/);
+    if (parts.length > 1 && /^(z|ze|od|w)$/i.test(parts[1])) {
+      var first = autoDedication(parts[0]).replace(/^Dla /, "").replace(/ — wspomnienia z naszych albumów$/, "");
+      return "Dla " + first + " " + parts.slice(1).join(" ") + " — wspomnienia z naszych albumów";
+    }
     var low = name.toLowerCase();
     var known = {
+      "stanisław": "Stanisława", "stanislaw": "Stanisława", "stanisława": "Stanisławy", "stanislawa": "Stanisławy",
+      "michał": "Michała", "michal": "Michała", "ryszard": "Ryszarda", "kamil": "Kamila", "krystian": "Krystiana",
+      "sylwia": "Sylwii", "selena": "Seleny", "mateusz": "Mateusza", "ada": "Ady", "roman": "Romana",
+      "radosław": "Radosława", "radoslaw": "Radosława", "artur": "Artura", "bożena": "Bożeny", "bozena": "Bożeny",
+      "ludwika": "Ludwiki", "zofia": "Zofii",
       "monika": "Moniki", "danusia": "Danusi", "danuta": "Danuty",
       "oliwia": "Oliwii", "paulina": "Pauliny", "paulinka": "Paulinki",
       "kornel": "Kornela", "stach": "Stacha", "stachu": "Stacha",
