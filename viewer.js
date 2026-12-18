@@ -12,9 +12,54 @@
     giftTimers = [];
   }
 
+  /* ---- muzyka na tablicy podarunkowej: playlista zestawu, katarynka, rozwijana lista utworów ---- */
+  var giftTracks = [], giftSel = 0, giftStarted = false, giftYt = null, giftYtReady = null, giftWant = 0, giftHeld = false;
+  var giftMenu = null, giftMenuOpen = false, giftWasPlaying = false, giftPlBtn = null;
+
+  function giftList() {
+    var res = A.resolveMusic(setMuz, null, null);
+    var tracks = (res.tracks && res.tracks.length) ? res.tracks.slice() : (res.track ? [res.track] : []);
+    if ((!res.src || res.src === "default") && A.catalogPlayable().length > 1) {
+      var dk = tracks[0] ? A.musicKey(tracks[0]) : "";
+      tracks = A.catalogPlayable().map(function (t) { return Object.assign({}, t); });
+      var di = 0; tracks.forEach(function (t, i) { if (A.musicKey(t) === dk) di = i; });
+      if (dk) { var d0 = tracks.splice(di, 1)[0]; tracks.unshift(d0); }
+    }
+    tracks.forEach(function (tr) {
+      if (tr && !tr.t) A.fetchMusicTitle(tr).then(function (t) { if (t) { tr.t = t; if (giftMenuOpen) renderGiftMenu(); } });
+    });
+    return tracks;
+  }
+  function giftLabel(tr, i) {
+    var t = tr && tr.t ? String(tr.t).trim() : "";
+    if (!t || /^https?:/i.test(t) || /^[A-Za-z0-9_-]{11,}$/.test(t)) t = (tr && tr.k === "d" ? "Utwór z Dysku " : "Utwór ") + (i + 1);
+    return t;
+  }
+  function paintGiftBtn() {
+    if (!giftMuzBtn) return;
+    giftMuzBtn.setAttribute("aria-pressed", giftMuzPlaying ? "true" : "false");
+    giftMuzBtn.classList.toggle("on", giftMuzPlaying);
+    if (giftMuzPlaying) giftMuzBtn.textContent = "♪ Muzyka gra (wył.)";
+    else giftMuzBtn.textContent = giftStarted ? "♪ Muzyka (pauza) – włącz" : "♪ Włącz muzykę";
+  }
+  function ensureGiftYT() {
+    if (giftYtReady) return giftYtReady;
+    giftYtReady = new Promise(function (res) {
+      if (window.YT && YT.Player) return res();
+      var prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () { if (typeof prev === "function") prev(); res(); };
+      if (!document.querySelector('script[src*="iframe_api"]')) {
+        var sc = document.createElement("script"); sc.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(sc);
+      }
+      if (window.YT && YT.Player) res();
+    });
+    return giftYtReady;
+  }
   function stopGiftMusic() {
-    giftMuzPlaying = false;
+    closeGiftMenu(false);
+    giftMuzPlaying = false; giftStarted = false; giftHeld = false; giftWant++;
     if (giftAudio) { try { giftAudio.pause(); giftAudio.removeAttribute("src"); giftAudio.load(); } catch (e) {} }
+    if (giftYt) { try { giftYt.destroy(); } catch (e) {} giftYt = null; }
     if (giftYtWrap) giftYtWrap.innerHTML = "";
     if (giftMuzBtn) {
       giftMuzBtn.setAttribute("aria-pressed", "false");
@@ -22,46 +67,176 @@
       giftMuzBtn.textContent = "♪ Włącz muzykę";
     }
   }
-
-  function toggleGiftMusic() {
-    if (giftMuzPlaying) { stopGiftMusic(); return; }
-    var res = A.resolveMusic(setMuz, null, null);
-    var tr = res && res.track;
-    if (!tr) return;
-    giftMuzPlaying = true;
-    if (giftMuzBtn) {
-      giftMuzBtn.setAttribute("aria-pressed", "true");
-      giftMuzBtn.classList.add("on");
-      giftMuzBtn.textContent = "♪ Muzyka gra (wył.)";
+  function giftOnEnded() {
+    if (!giftTracks.length) return;
+    if (giftTracks.length === 1) {
+      var tr = giftTracks[0];
+      if (tr.k === "d" && giftAudio) { try { giftAudio.currentTime = 0; giftAudio.play(); } catch (e) {} }
+      else if (giftYt) { try { giftYt.seekTo(0, true); giftYt.playVideo(); } catch (e) {} }
+      return;
     }
-    if (tr.k === "yt") {
-      if (!giftYtWrap) {
-        giftYtWrap = document.createElement("div");
-        giftYtWrap.className = "gift-yt-hidden";
-        document.body.appendChild(giftYtWrap);
-      }
-      var ids = (res.tracks || [tr]).filter(function (t) { return t.k === "yt"; }).map(function (t) { return t.id; });
-      var pl = ids.length > 1 ? "&playlist=" + encodeURIComponent(ids.join(",")) : "&playlist=" + encodeURIComponent(tr.id);
-      giftYtWrap.innerHTML = '<iframe width="1" height="1" allow="autoplay; encrypted-media" src="https://www.youtube.com/embed/' +
-        encodeURIComponent(tr.id) + '?autoplay=1&loop=1' + pl + '&controls=0&playsinline=1" title="Muzyka"></iframe>';
-    } else if (tr.k === "d") {
+    giftSel = (giftSel + 1) % giftTracks.length;   /* katarynka: po ostatnim od pierwszego */
+    giftPlayCurrent();
+  }
+  function giftPlayCurrent() {
+    var tr = giftTracks[giftSel]; if (!tr) return;
+    var my = ++giftWant;
+    giftStarted = true; giftHeld = false;
+    giftMuzPlaying = true; paintGiftBtn();
+    if (tr.k === "d") {
+      if (giftYt) { try { giftYt.stopVideo(); } catch (e) {} }
       if (!giftAudio) {
         giftAudio = document.createElement("audio");
-        giftAudio.loop = true;
         giftAudio.preload = "none";
         document.body.appendChild(giftAudio);
       }
+      giftAudio.loop = false;
+      giftAudio.onended = function () { if (my === giftWant) giftOnEnded(); };
       var urls = A.driveStreamUrls(tr.id), ui = 0;
       function tryNext() {
-        if (!giftMuzPlaying || ui >= urls.length) return;
+        if (my !== giftWant || ui >= urls.length) return;
         giftAudio.src = urls[ui++];
         var p = giftAudio.play();
         if (p && p.catch) p.catch(function () { tryNext(); });
       }
       giftAudio.onerror = tryNext;
       tryNext();
+      return;
     }
+    if (giftAudio) { try { giftAudio.pause(); } catch (e) {} }
+    if (!giftYtWrap) {
+      giftYtWrap = document.createElement("div");
+      giftYtWrap.className = "gift-yt-hidden";
+      document.body.appendChild(giftYtWrap);
+    }
+    if (giftYt) { try { giftYt.destroy(); } catch (e) {} giftYt = null; }
+    giftYtWrap.innerHTML = '<div id="gift-yt-host"></div>';
+    ensureGiftYT().then(function () {
+      if (my !== giftWant) return;
+      giftYt = new YT.Player("gift-yt-host", {
+        host: "https://www.youtube-nocookie.com",
+        videoId: tr.id, width: 1, height: 1,
+        playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, playsinline: 1, loop: giftTracks.length > 1 ? 0 : 1, playlist: tr.id, origin: location.origin },
+        events: {
+          onReady: function (e) { if (my !== giftWant) return; try { e.target.setVolume(70); if (!giftHeld) e.target.playVideo(); } catch (ex) {} },
+          onStateChange: function (e) {
+            if (my !== giftWant) return;
+            if (e.data === 1) { if (giftHeld) { try { e.target.pauseVideo(); } catch (ex) {} return; } giftMuzPlaying = true; paintGiftBtn(); }
+            else if (e.data === 0) giftOnEnded();
+            else if (e.data === 2) { if (!giftHeld) { giftMuzPlaying = false; paintGiftBtn(); } }
+          },
+          onError: function () {
+            if (my !== giftWant) return;
+            if (giftTracks.length > 1) { giftSel = (giftSel + 1) % giftTracks.length; giftPlayCurrent(); }
+          }
+        }
+      });
+    });
   }
+  function giftPauseKeep() {
+    giftHeld = true;
+    if (giftYt && giftYt.pauseVideo) try { giftYt.pauseVideo(); } catch (e) {}
+    if (giftAudio && !giftAudio.paused) giftAudio.pause();
+    giftMuzPlaying = false; paintGiftBtn();
+  }
+  function giftResumeKeep() {
+    giftHeld = false;
+    var tr = giftTracks[giftSel];
+    if (!tr) return;
+    giftMuzPlaying = true; paintGiftBtn();
+    if (tr.k === "d") { if (giftAudio) { var p = giftAudio.play(); if (p && p.catch) p.catch(function () {}); } return; }
+    if (giftYt && giftYt.playVideo) { try { giftYt.playVideo(); } catch (e) {} return; }
+  }
+  function toggleGiftMusic() {
+    if (giftMenuOpen) closeGiftMenu(false);
+    if (giftMuzPlaying) {   /* wyłączenie: pauza w miejscu */
+      giftPauseKeep();
+      return;
+    }
+    if (giftStarted) { giftResumeKeep(); return; }
+    giftTracks = giftList();
+    if (!giftTracks.length) return;
+    if (giftSel >= giftTracks.length) giftSel = 0;
+    giftPlayCurrent();
+  }
+
+  /* rozwijana playlista na tablicy */
+  function ensureGiftMenu() {
+    if (giftMenu) return;
+    giftMenu = document.createElement("div");
+    giftMenu.className = "plmenu plmenu-gift"; giftMenu.hidden = true;
+    giftMenu.setAttribute("role", "listbox"); giftMenu.setAttribute("aria-label", "Lista utworów");
+    document.body.appendChild(giftMenu);
+    giftMenu.addEventListener("click", function (e) {
+      var li = e.target.closest("[data-pl]"); if (li) chooseGiftTrack(+li.dataset.pl);
+    });
+    giftMenu.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { var li = e.target.closest("[data-pl]"); if (li) { e.preventDefault(); chooseGiftTrack(+li.dataset.pl); } }
+    });
+    document.addEventListener("pointerdown", function (e) {
+      if (!giftMenuOpen) return;
+      if (giftMenu.contains(e.target) || (giftPlBtn && giftPlBtn.contains(e.target))) return;
+      closeGiftMenu(true);
+    }, true);
+    document.addEventListener("keydown", function (e) {
+      if (giftMenuOpen && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeGiftMenu(true); }
+    }, true);
+    window.addEventListener("resize", function () { if (giftMenuOpen) placeGiftMenu(); });
+    window.addEventListener("scroll", function () { if (giftMenuOpen) placeGiftMenu(); }, true);
+  }
+  function renderGiftMenu() {
+    giftMenu.innerHTML = '<p class="plmenu-h">Wybierz muzykę</p><ol class="plmenu-list">' + giftTracks.map(function (tr, i) {
+      var on = i === giftSel;
+      return '<li role="option" data-pl="' + i + '" aria-selected="' + (on ? "true" : "false") + '" class="' + (on ? "on" : "") + '" tabindex="0">' +
+        '<span class="plmenu-n">' + (on ? "♪" : (i + 1)) + '</span><span class="plmenu-t">' + esc(giftLabel(tr, i)) + '</span></li>';
+    }).join("") + '</ol><p class="plmenu-f">Bez wyboru muzyka gra dalej od tego miejsca. Po ostatnim utworze zaczyna od pierwszego.</p>';
+  }
+  function placeGiftMenu() {
+    var r = giftPlBtn.getBoundingClientRect();
+    var mw = giftMenu.offsetWidth, mh = giftMenu.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    var left = Math.max(8, Math.min(vw - mw - 8, r.left + r.width / 2 - mw / 2));
+    var top = r.bottom + 6;
+    if (top + mh > vh - 8 && r.top - mh - 6 > 8) top = r.top - mh - 6;
+    if (top + mh > vh - 8) top = Math.max(8, vh - mh - 8);
+    giftMenu.style.left = left + "px"; giftMenu.style.top = top + "px";
+  }
+  function openGiftMenu() {
+    ensureGiftMenu();
+    if (!giftTracks.length) giftTracks = giftList();
+    if (giftTracks.length < 2) return;
+    giftWasPlaying = !!giftMuzPlaying;
+    if (giftWasPlaying) giftPauseKeep();
+    renderGiftMenu();
+    giftMenu.hidden = false; giftMenuOpen = true;
+    giftPlBtn.setAttribute("aria-expanded", "true");
+    placeGiftMenu();
+    var on = giftMenu.querySelector("li.on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest" });
+  }
+  function closeGiftMenu(resume) {
+    if (!giftMenuOpen) return;
+    var was = giftWasPlaying;
+    giftMenuOpen = false; giftMenu.hidden = true; giftWasPlaying = false;
+    if (giftPlBtn) giftPlBtn.setAttribute("aria-expanded", "false");
+    if (resume && was) giftResumeKeep();
+  }
+  function toggleGiftMenu() { if (giftMenuOpen) closeGiftMenu(true); else openGiftMenu(); }
+  function chooseGiftTrack(i) {
+    if (!giftMenuOpen || !giftTracks[i]) return;
+    giftMenuOpen = false; giftMenu.hidden = true; giftWasPlaying = false;
+    if (giftPlBtn) giftPlBtn.setAttribute("aria-expanded", "false");
+    giftSel = i;
+    giftPlayCurrent();
+  }
+  window.AlbumyGiftMusic = {
+    state: function () {
+      return { playing: giftMuzPlaying, started: giftStarted, index: giftSel, count: giftTracks.length,
+        ids: giftTracks.map(function (t) { return t.id; }), menuOpen: giftMenuOpen,
+        yt: giftYt && giftYt.getPlayerState ? giftYt.getPlayerState() : null,
+        audioPaused: giftAudio ? giftAudio.paused : null };
+    },
+    ended: function () { giftOnEnded(); }
+  };
 
   function startLivingTiles(root, items) {
     var covers = items.map(function (a, i) { return { i: i, c: a.c, t: a.t }; }).filter(function (x) { return x.c; });
@@ -137,7 +312,8 @@
     if (subTxt) html += '<p class="gift-sub">' + esc(subTxt) + '</p>';
     html += '<p class="gift-meta">' + esc(countTxt) + '</p>';
     if (hasMuz) {
-      html += '<button type="button" class="gift-muz-btn" id="gift-muz-btn" aria-pressed="false">♪ Włącz muzykę</button>';
+      html += '<span class="gift-muz-row"><button type="button" class="gift-muz-btn" id="gift-muz-btn" aria-pressed="false">♪ Włącz muzykę</button>' +
+        '<button type="button" class="gift-muz-btn gift-pl-btn" id="gift-pl-btn" aria-haspopup="listbox" aria-expanded="false" title="Lista utworów – wybierz muzykę">☰ Utwory ▾</button></span>';
     }
     html += '</section>';
 
@@ -176,6 +352,12 @@
 
     giftMuzBtn = $("gift-muz-btn");
     if (giftMuzBtn) giftMuzBtn.addEventListener("click", toggleGiftMusic);
+    giftSel = 0; giftTracks = hasMuz ? giftList() : [];
+    giftPlBtn = $("gift-pl-btn");
+    if (giftPlBtn) {
+      giftPlBtn.hidden = giftTracks.length < 2;
+      giftPlBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleGiftMenu(); });
+    }
   }
 
   function render(set, cat) {

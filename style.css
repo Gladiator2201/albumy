@@ -369,3 +369,31 @@ body.gift-mode .foot{color:rgba(248,241,220,.65)}
 
 .gift-center{padding:8px 10px}
 @media (max-width: 720px){ .gift-board .gift-center{padding:14px 12px} }
+
+/* ---------- rozwijana playlista muzyki (tylko w odtwarzaczu / u gościa) ---------- */
+.pl-plist{background:#f3e9ff}
+.pl-plist[aria-expanded=true]{background:#c9a6ff}
+.plmenu{position:fixed;z-index:300;width:min(340px,calc(100vw - 16px));max-height:min(420px,calc(100vh - 16px));display:flex;flex-direction:column;
+  text-align:left;font-family:"Patrick Hand",system-ui,sans-serif;border-radius:12px;padding:8px 8px 6px;box-sizing:border-box}
+.plmenu[hidden]{display:none}
+.plmenu-player{position:absolute;z-index:90;background:var(--paper,#fff8e7);color:var(--ink,#111);border:3px solid var(--ink,#111);box-shadow:6px 6px 0 #000}
+.plmenu-gift{background:var(--g-card,#252a34);color:var(--g-cream,#f8f1dc);border:2px solid var(--g-gold,#e6c068);box-shadow:0 14px 34px rgba(0,0,0,.65)}
+.plmenu-h{margin:2px 6px 6px;font-family:Bangers,Impact,sans-serif;font-weight:400;font-size:22px;letter-spacing:.05em}
+.plmenu-gift .plmenu-h{color:var(--g-gold,#e6c068)}
+.plmenu-list{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1 1 auto;min-height:0;border-radius:8px}
+.plmenu-player .plmenu-list{border:2px solid var(--ink,#111);background:#fff}
+.plmenu-gift .plmenu-list{border:1px solid var(--g-line,rgba(230,192,104,.45));background:rgba(0,0,0,.22)}
+.plmenu-list li{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;line-height:1.2;font-size:18px;border-bottom:1px solid rgba(128,128,128,.25)}
+.plmenu-list li:last-child{border-bottom:0}
+.plmenu-player .plmenu-list li:hover,.plmenu-player .plmenu-list li:focus{background:#fff6cf;outline:none}
+.plmenu-gift .plmenu-list li:hover,.plmenu-gift .plmenu-list li:focus{background:rgba(230,192,104,.2);outline:none}
+.plmenu-player .plmenu-list li.on{background:var(--yellow,#f4c430);font-weight:700}
+.plmenu-gift .plmenu-list li.on{background:var(--g-gold,#e6c068);color:#141414;font-weight:700}
+.plmenu-n{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:50%;font-size:14px;background:rgba(128,128,128,.25)}
+.plmenu-list li.on .plmenu-n{background:#141414;color:#fff}
+.plmenu-t{overflow-wrap:anywhere}
+.plmenu-f{margin:6px 6px 2px;font-size:13px;opacity:.75;line-height:1.2}
+.gift-muz-row{display:inline-flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:100%}
+.gift-pl-btn{padding-left:12px;padding-right:12px}
+.gift-pl-btn[aria-expanded=true]{background:var(--g-gold);color:#141414}
+@media (max-width:700px){.pl-plist .t{display:none}.pl-plist{font-size:18px;padding:1px 9px}}
